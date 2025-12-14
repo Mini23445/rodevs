@@ -1,0 +1,771 @@
+-- made by @mini_dj on dicscod
+-- was made quickly for the application
+-- thank u
+
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
+
+local EnvironmentController = {}
+EnvironmentController.__index = EnvironmentController
+
+-- Configuration
+local CONFIG = {
+	TIME_SCALE = 8, -- this is fast for the recordin
+	WEATHER_CHANGE_INTERVAL = 5, 
+	TRANSITION_DURATION = 3,
+	ENABLE_PARTICLES = true,
+	ENABLE_SOUND_FX = true,
+	PARTICLE_DENSITY = 0.7, 
+	WIND_ENABLED = true,
+	MAX_PARTICLE_EMITTERS = 50
+}
+
+-- Weather presets with there properties
+local WEATHER_PRESETS = {
+	Clear = {
+		FogEnd = 100000,
+		FogStart = 0,
+		Brightness = 2.5,
+		Ambient = Color3.fromRGB(150, 150, 150),
+		OutdoorAmbient = Color3.fromRGB(140, 140, 140),
+		CloudCover = 0.15,
+		CloudDensity = 0.1,
+		ColorShift = Color3.fromRGB(255, 255, 255),
+		ExposureCompensation = 0.2,
+		AtmosphereDensity = 0.25,
+		AtmosphereOffset = 0.2,
+		AtmosphereGlare = 1,
+		AtmosphereHaze = 0,
+		WindSpeed = 5,
+		particleType = nil,
+		soundscape = "birds"
+	},
+	PartlyCloudy = {
+		FogEnd = 80000,
+		FogStart = 0,
+		Brightness = 2,
+		Ambient = Color3.fromRGB(130, 130, 135),
+		OutdoorAmbient = Color3.fromRGB(120, 120, 125),
+		CloudCover = 0.45,
+		CloudDensity = 0.3,
+		ColorShift = Color3.fromRGB(230, 230, 240),
+		ExposureCompensation = 0.1,
+		AtmosphereDensity = 0.3,
+		AtmosphereOffset = 0.25,
+		AtmosphereGlare = 0.7,
+		AtmosphereHaze = 0.5,
+		WindSpeed = 15,
+		particleType = nil,
+		soundscape = "wind_light"
+	},
+	Overcast = {
+		FogEnd = 20000,
+		FogStart = 0,
+		Brightness = 1.5,
+		Ambient = Color3.fromRGB(100, 100, 105),
+		OutdoorAmbient = Color3.fromRGB(90, 90, 95),
+		CloudCover = 0.85,
+		CloudDensity = 0.6,
+		ColorShift = Color3.fromRGB(180, 180, 190),
+		ExposureCompensation = -0.1,
+		AtmosphereDensity = 0.4,
+		AtmosphereOffset = 0.4,
+		AtmosphereGlare = 0.3,
+		AtmosphereHaze = 1.2,
+		WindSpeed = 25,
+		particleType = nil,
+		soundscape = "wind_medium"
+	},
+	LightRain = {
+		FogEnd = 800,
+		FogStart = 0,
+		Brightness = 1.3,
+		Ambient = Color3.fromRGB(85, 90, 100),
+		OutdoorAmbient = Color3.fromRGB(75, 80, 90),
+		CloudCover = 0.9,
+		CloudDensity = 0.7,
+		ColorShift = Color3.fromRGB(160, 165, 185),
+		ExposureCompensation = -0.2,
+		AtmosphereDensity = 0.45,
+		AtmosphereOffset = 0.5,
+		AtmosphereGlare = 0.1,
+		AtmosphereHaze = 1.8,
+		WindSpeed = 20,
+		particleType = "rain_light",
+		soundscape = "rain_light"
+	},
+	HeavyRain = {
+		FogEnd = 400,
+		FogStart = 0,
+		Brightness = 0.9,
+		Ambient = Color3.fromRGB(70, 75, 90),
+		OutdoorAmbient = Color3.fromRGB(60, 65, 80),
+		CloudCover = 1,
+		CloudDensity = 0.9,
+		ColorShift = Color3.fromRGB(130, 135, 160),
+		ExposureCompensation = -0.4,
+		AtmosphereDensity = 0.55,
+		AtmosphereOffset = 0.7,
+		AtmosphereGlare = 0,
+		AtmosphereHaze = 2.5,
+		WindSpeed = 40,
+		particleType = "rain_heavy",
+		soundscape = "rain_heavy"
+	},
+	Thunderstorm = {
+		FogEnd = 300,
+		FogStart = 0,
+		Brightness = 0.7,
+		Ambient = Color3.fromRGB(50, 55, 70),
+		OutdoorAmbient = Color3.fromRGB(40, 45, 60),
+		CloudCover = 1,
+		CloudDensity = 1,
+		ColorShift = Color3.fromRGB(100, 105, 140),
+		ExposureCompensation = -0.6,
+		AtmosphereDensity = 0.65,
+		AtmosphereOffset = 0.9,
+		AtmosphereGlare = 0,
+		AtmosphereHaze = 3,
+		WindSpeed = 60,
+		particleType = "rain_storm",
+		soundscape = "storm",
+		lightningChance = 0.003
+	},
+	Foggy = {
+		FogEnd = 150,
+		FogStart = 5,
+		Brightness = 1.1,
+		Ambient = Color3.fromRGB(110, 115, 125),
+		OutdoorAmbient = Color3.fromRGB(95, 100, 110),
+		CloudCover = 0.95,
+		CloudDensity = 0.8,
+		ColorShift = Color3.fromRGB(170, 175, 190),
+		ExposureCompensation = -0.15,
+		AtmosphereDensity = 0.7,
+		AtmosphereOffset = 0.6,
+		AtmosphereGlare = 0.2,
+		AtmosphereHaze = 3.5,
+		WindSpeed = 8,
+		particleType = "fog",
+		soundscape = "fog_ambient"
+	},
+	Blizzard = {
+		FogEnd = 250,
+		FogStart = 0,
+		Brightness = 1.8,
+		Ambient = Color3.fromRGB(180, 190, 210),
+		OutdoorAmbient = Color3.fromRGB(170, 180, 200),
+		CloudCover = 1,
+		CloudDensity = 0.95,
+		ColorShift = Color3.fromRGB(200, 210, 230),
+		ExposureCompensation = 0.3,
+		AtmosphereDensity = 0.5,
+		AtmosphereOffset = 0.5,
+		AtmosphereGlare = 0.4,
+		AtmosphereHaze = 2.2,
+		WindSpeed = 70,
+		particleType = "snow_heavy",
+		soundscape = "blizzard"
+	},
+	Sandstorm = {
+		FogEnd = 200,
+		FogStart = 0,
+		Brightness = 1.2,
+		Ambient = Color3.fromRGB(140, 120, 90),
+		OutdoorAmbient = Color3.fromRGB(130, 110, 80),
+		CloudCover = 0.8,
+		CloudDensity = 0.7,
+		ColorShift = Color3.fromRGB(200, 170, 120),
+		ExposureCompensation = 0,
+		AtmosphereDensity = 0.6,
+		AtmosphereOffset = 0.8,
+		AtmosphereGlare = 0.3,
+		AtmosphereHaze = 3,
+		WindSpeed = 80,
+		particleType = "sand",
+		soundscape = "sandstorm"
+	}
+}
+
+function EnvironmentController.new()
+	local self = setmetatable({}, EnvironmentController)
+	
+	self.currentWeather = "Clear"
+	self.targetWeather = "Clear"
+	self.timeOfDay = 6 -- start at sunrise
+	self.weatherTimer = 0
+	self.isTransitioning = false
+	self.lightningTimer = 0
+	self.windDirection = Vector3.new(1, 0, 0)
+	self.windStrength = 0
+	
+	-- particle management
+	self.activeEmitters = {}
+	self.particlePool = {}
+	self.playerConnections = {}
+	
+	-- stat tracking
+	self.stats = {
+		weatherChanges = 0,
+		lightningStrikes = 0,
+		uptime = 0
+	}
+	
+	-- setup lighting components
+	self:setupLightingObjects()
+	
+	-- setup remote events for client communication
+	self:setupRemotes()
+	
+	-- handle new players joining for particle attachment
+	Players.PlayerAdded:Connect(function(player)
+		player.CharacterAdded:Connect(function(character)
+			task.wait(1) -- wait for character to load
+			self:updateParticles(WEATHER_PRESETS[self.currentWeather])
+		end)
+	end)
+	
+	return self
+end
+
+function EnvironmentController:setupLightingObjects()
+	-- atmosphere
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atmos = Instance.new("Atmosphere")
+		atmos.Parent = Lighting
+	end
+	self.atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	
+	-- clouds
+	if not Lighting:FindFirstChildOfClass("Clouds") then
+		local clouds = Instance.new("Clouds")
+		clouds.Parent = Lighting
+	end
+	self.clouds = Lighting:FindFirstChildOfClass("Clouds")
+	
+	-- bloom for effects
+	if not Lighting:FindFirstChildOfClass("BloomEffect") then
+		local bloom = Instance.new("BloomEffect")
+		bloom.Intensity = 0.4
+		bloom.Size = 24
+		bloom.Threshold = 0.8
+		bloom.Parent = Lighting
+	end
+	self.bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+	
+	-- sunrays
+	if not Lighting:FindFirstChildOfClass("SunRaysEffect") then
+		local rays = Instance.new("SunRaysEffect")
+		rays.Intensity = 0.1
+		rays.Spread = 0.4
+		rays.Parent = Lighting
+	end
+	self.sunrays = Lighting:FindFirstChildOfClass("SunRaysEffect")
+	
+	-- color correction for advanced color grading
+	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Parent = Lighting
+	end
+	self.colorCorrection = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+end
+
+function EnvironmentController:setupRemotes()
+	local remoteFolder = ReplicatedStorage:FindFirstChild("EnvironmentRemotes")
+	if not remoteFolder then
+		remoteFolder = Instance.new("Folder")
+		remoteFolder.Name = "EnvironmentRemotes"
+		remoteFolder.Parent = ReplicatedStorage
+	end
+	
+	-- weather control
+	local setWeatherRemote = remoteFolder:FindFirstChild("SetWeather") or Instance.new("RemoteEvent")
+	setWeatherRemote.Name = "SetWeather"
+	setWeatherRemote.Parent = remoteFolder
+	
+	setWeatherRemote.OnServerEvent:Connect(function(player, weatherName)
+		if WEATHER_PRESETS[weatherName] then
+			self:setWeather(weatherName)
+			print(string.format("[Environment] %s changed weather to %s", player.Name, weatherName))
+		end
+	end)
+	
+	-- stats request
+	local getStatsRemote = remoteFolder:FindFirstChild("GetStats") or Instance.new("RemoteFunction")
+	getStatsRemote.Name = "GetStats"
+	getStatsRemote.Parent = remoteFolder
+	
+	getStatsRemote.OnServerInvoke = function()
+		return self:getStats()
+	end
+end
+
+function EnvironmentController:lerpColor(c1, c2, alpha)
+	return Color3.new(
+		c1.R + (c2.R - c1.R) * alpha,
+		c1.G + (c2.G - c1.G) * alpha,
+		c1.B + (c2.B - c1.B) * alpha
+	)
+end
+
+function EnvironmentController:lerp(a, b, alpha)
+	return a + (b - a) * alpha
+end
+
+function EnvironmentController:applyWeather(weatherName, immediate)
+	local preset = WEATHER_PRESETS[weatherName]
+	if not preset then 
+		warn("[Environment] Weather preset not found:", weatherName)
+		return 
+	end
+	
+	local duration = immediate and 0 or CONFIG.TRANSITION_DURATION
+	
+	local tweenInfo = TweenInfo.new(
+		duration,
+		Enum.EasingStyle.Sine,
+		Enum.EasingDirection.InOut
+	)
+	
+	-- lighting properties
+	local lightingGoals = {
+		FogEnd = preset.FogEnd,
+		FogStart = preset.FogStart,
+		Brightness = preset.Brightness,
+		Ambient = preset.Ambient,
+		OutdoorAmbient = preset.OutdoorAmbient,
+		ColorShift_Top = preset.ColorShift,
+		ExposureCompensation = preset.ExposureCompensation
+	}
+	
+	-- atmosphere
+	local atmosGoals = {
+		Density = preset.AtmosphereDensity,
+		Offset = preset.AtmosphereOffset,
+		Glare = preset.AtmosphereGlare,
+		Haze = preset.AtmosphereHaze
+	}
+	
+	-- clouds
+	local cloudGoals = {
+		Cover = preset.CloudCover,
+		Density = preset.CloudDensity
+	}
+	
+	-- color correction for mood
+	local ccGoals = {
+		Saturation = preset.CloudCover > 0.7 and -0.2 or 0,
+		Contrast = 0.1
+	}
+	
+	local lightTween = TweenService:Create(Lighting, tweenInfo, lightingGoals)
+	local atmosTween = TweenService:Create(self.atmosphere, tweenInfo, atmosGoals)
+	local cloudTween = TweenService:Create(self.clouds, tweenInfo, cloudGoals)
+	local ccTween = TweenService:Create(self.colorCorrection, tweenInfo, ccGoals)
+	
+	lightTween:Play()
+	atmosTween:Play()
+	cloudTween:Play()
+	ccTween:Play()
+	
+	-- wind update
+	self.windStrength = preset.WindSpeed
+	
+	if not immediate then
+		self.isTransitioning = true
+		lightTween.Completed:Connect(function()
+			self.isTransitioning = false
+			self.currentWeather = weatherName
+			self:updateParticles(preset)
+		end)
+	else
+		self.currentWeather = weatherName
+		self:updateParticles(preset)
+	end
+end
+
+function EnvironmentController:updateParticles(preset)
+	if not CONFIG.ENABLE_PARTICLES then return end
+	
+	-- clear old emitters
+	for _, data in ipairs(self.activeEmitters) do
+		if data.part and data.part.Parent then
+			data.part:Destroy()
+		end
+	end
+	self.activeEmitters = {}
+	
+	if not preset.particleType then return end
+	
+	-- spawn new particles in workspace
+	local particleContainer = workspace:FindFirstChild("WeatherParticles")
+	if not particleContainer then
+		particleContainer = Instance.new("Folder")
+		particleContainer.Name = "WeatherParticles"
+		particleContainer.Parent = workspace
+	end
+	
+	-- follow each player with particles
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+			local emitter = self:createParticleEmitter(preset.particleType)
+			if emitter then
+				local attachment = Instance.new("Attachment")
+				local part = Instance.new("Part")
+				part.Name = "WeatherEmitter_" .. player.Name
+				part.Transparency = 1
+				part.CanCollide = false
+				part.Anchored = false
+				part.Size = Vector3.new(0.1, 0.1, 0.1)
+				part.Massless = true
+				part.Parent = particleContainer
+				
+				-- weld to player's head so particles follow them
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = part
+				weld.Part1 = player.Character.HumanoidRootPart
+				weld.Parent = part
+				
+				attachment.Parent = part
+				emitter.Parent = attachment
+				
+				table.insert(self.activeEmitters, {part = part, emitter = emitter, player = player})
+			end
+		end
+	end
+	
+	local ambientCount = 8
+	for i = 1, ambientCount do
+		local emitter = self:createParticleEmitter(preset.particleType)
+		if emitter then
+			local attachment = Instance.new("Attachment")
+			local part = Instance.new("Part")
+			part.Name = "WeatherEmitter_Ambient"
+			part.Transparency = 1
+			part.CanCollide = false
+			part.Anchored = true
+			part.Size = Vector3.new(50, 0.1, 50)
+			part.Position = Vector3.new(math.random(-200, 200), 150, math.random(-200, 200))
+			part.Parent = particleContainer
+			
+			attachment.Parent = part
+			emitter.Parent = attachment
+			
+			table.insert(self.activeEmitters, {part = part, emitter = emitter})
+			
+			Debris:AddItem(part, 300)
+		end
+	end
+end
+
+function EnvironmentController:createParticleEmitter(particleType)
+	local emitter = Instance.new("ParticleEmitter")
+	
+	if particleType == "rain_light" then
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Color = ColorSequence.new(Color3.fromRGB(200, 220, 255))
+		emitter.Size = NumberSequence.new(0.5, 0.2)
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.3),
+			NumberSequenceKeypoint.new(1, 0.8)
+		})
+		emitter.Lifetime = NumberRange.new(1, 2)
+		emitter.Rate = 100
+		emitter.Speed = NumberRange.new(40, 50)
+		emitter.SpreadAngle = Vector2.new(5, 5)
+		emitter.EmissionDirection = Enum.NormalId.Bottom
+		emitter.VelocityInheritance = 0
+		
+	elseif particleType == "rain_heavy" or particleType == "rain_storm" then
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Color = ColorSequence.new(Color3.fromRGB(180, 200, 230))
+		emitter.Size = NumberSequence.new(0.6, 0.3)
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.2),
+			NumberSequenceKeypoint.new(1, 0.7)
+		})
+		emitter.Lifetime = NumberRange.new(0.8, 1.5)
+		emitter.Rate = particleType == "rain_storm" and 300 or 200
+		emitter.Speed = NumberRange.new(60, 80)
+		emitter.SpreadAngle = Vector2.new(10, 10)
+		emitter.EmissionDirection = Enum.NormalId.Bottom
+		emitter.VelocityInheritance = 0
+		
+	elseif particleType == "snow_heavy" then
+		emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		emitter.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.8),
+			NumberSequenceKeypoint.new(0.5, 1.2),
+			NumberSequenceKeypoint.new(1, 0.8)
+		})
+		emitter.Transparency = NumberSequence.new(0.1)
+		emitter.Lifetime = NumberRange.new(8, 12)
+		emitter.Rate = 150
+		emitter.Speed = NumberRange.new(3, 8)
+		emitter.SpreadAngle = Vector2.new(30, 30)
+		emitter.EmissionDirection = Enum.NormalId.Bottom
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.RotSpeed = NumberRange.new(-100, 100)
+		emitter.VelocityInheritance = 0
+		emitter.Drag = 2
+		
+	elseif particleType == "fog" then
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Color = ColorSequence.new(Color3.fromRGB(220, 225, 235))
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 15),
+			NumberSequenceKeypoint.new(0.3, 25),
+			NumberSequenceKeypoint.new(0.7, 25),
+			NumberSequenceKeypoint.new(1, 15)
+		})
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.15, 0.5),
+			NumberSequenceKeypoint.new(0.85, 0.5),
+			NumberSequenceKeypoint.new(1, 1)
+		})
+		emitter.Lifetime = NumberRange.new(20, 30)
+		emitter.Rate = 8
+		emitter.Speed = NumberRange.new(1, 3)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.RotSpeed = NumberRange.new(-20, 20)
+		emitter.VelocityInheritance = 0
+		
+	elseif particleType == "sand" then
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Color = ColorSequence.new(Color3.fromRGB(210, 180, 140))
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 1.5),
+			NumberSequenceKeypoint.new(1, 0.5)
+		})
+		emitter.Transparency = NumberSequence.new(0.3)
+		emitter.Lifetime = NumberRange.new(4, 7)
+		emitter.Rate = 180
+		emitter.Speed = NumberRange.new(25, 40)
+		emitter.SpreadAngle = Vector2.new(45, 45)
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.RotSpeed = NumberRange.new(-200, 200)
+		emitter.VelocityInheritance = 0
+		emitter.Drag = 3
+	end
+	
+	emitter.LightEmission = 0.1
+	emitter.LightInfluence = 1
+	emitter.ZOffset = -1
+	
+	return emitter
+end
+
+function EnvironmentController:updateTimeOfDay(dt)
+	self.timeOfDay = self.timeOfDay + (dt * CONFIG.TIME_SCALE / 60)
+	
+	if self.timeOfDay >= 24 then
+		self.timeOfDay = self.timeOfDay - 24
+	end
+	
+	Lighting.ClockTime = self.timeOfDay
+	
+	-- dynamic sunray intensity based on time
+	local sunHeight = math.sin((self.timeOfDay / 24) * math.pi * 2)
+	
+	if sunHeight > 0 then
+		-- daytime
+		self.sunrays.Intensity = sunHeight * 0.15
+		self.bloom.Intensity = 0.4 + (sunHeight * 0.2)
+	else
+		-- nighttime
+		self.sunrays.Intensity = 0
+		self.bloom.Intensity = 0.3
+	end
+	
+	-- adjust atmosphere color based on time
+	if self.timeOfDay >= 5 and self.timeOfDay < 7 then
+		-- sunrise
+		self.atmosphere.Color = Color3.fromRGB(255, 200, 150)
+	elseif self.timeOfDay >= 17 and self.timeOfDay < 19 then
+		-- sunset
+		self.atmosphere.Color = Color3.fromRGB(255, 150, 100)
+	else
+		-- day/night
+		self.atmosphere.Color = Color3.fromRGB(199, 199, 207)
+	end
+end
+
+function EnvironmentController:updateWeatherCycle(dt)
+	self.weatherTimer = self.weatherTimer + dt
+	
+	if self.weatherTimer >= CONFIG.WEATHER_CHANGE_INTERVAL and not self.isTransitioning then
+		-- weighted random selection for more realistic transitions
+		local weights = {}
+		local currentPreset = WEATHER_PRESETS[self.currentWeather]
+		
+		for name, preset in pairs(WEATHER_PRESETS) do
+			if name ~= self.currentWeather then
+				-- closer cloud cover values = higher chance of transition
+				local coverDiff = math.abs(preset.CloudCover - currentPreset.CloudCover)
+				local weight = math.max(1, 10 - coverDiff * 10)
+				table.insert(weights, {name = name, weight = weight})
+			end
+		end
+		
+		-- weighted random selection
+		local totalWeight = 0
+		for _, w in ipairs(weights) do
+			totalWeight = totalWeight + w.weight
+		end
+		
+		local random = math.random() * totalWeight
+		local sum = 0
+		local chosen = weights[1].name
+		
+		for _, w in ipairs(weights) do
+			sum = sum + w.weight
+			if random <= sum then
+				chosen = w.name
+				break
+			end
+		end
+		
+		print(string.format("[Environment] Transitioning: %s → %s", self.currentWeather, chosen))
+		self:applyWeather(chosen, false)
+		self.weatherTimer = 0
+		self.stats.weatherChanges = self.stats.weatherChanges + 1
+	end
+end
+
+function EnvironmentController:simulateLightning()
+	if not CONFIG.ENABLE_SOUND_FX then return end
+	
+	task.spawn(function()
+		local originalBrightness = Lighting.Brightness
+		local originalBloom = self.bloom.Intensity
+		
+		-- lightning flash sequence
+		for i = 1, math.random(2, 4) do
+			Lighting.Brightness = originalBrightness + 3
+			self.bloom.Intensity = 2
+			
+			task.wait(0.03 + math.random() * 0.05)
+			
+			Lighting.Brightness = originalBrightness
+			self.bloom.Intensity = originalBloom
+			
+			if i < 3 then
+				task.wait(0.05 + math.random() * 0.1)
+			end
+		end
+		
+		self.stats.lightningStrikes = self.stats.lightningStrikes + 1
+		print("[Environment] Lightning strike! Total:", self.stats.lightningStrikes)
+	end)
+end
+
+function EnvironmentController:updateWind(dt)
+	-- slowly rotate wind direction
+	local angle = (self.stats.uptime * 0.1) % (math.pi * 2)
+	self.windDirection = Vector3.new(
+		math.cos(angle),
+		0,
+		math.sin(angle)
+	).Unit
+	
+end
+
+function EnvironmentController:update(dt)
+	self.stats.uptime = self.stats.uptime + dt
+	
+	self:updateTimeOfDay(dt)
+	self:updateWeatherCycle(dt)
+	self:updateWind(dt)
+	
+	-- lightning during storms
+	local preset = WEATHER_PRESETS[self.currentWeather]
+	if preset.lightningChance then
+		self.lightningTimer = self.lightningTimer + dt
+		if self.lightningTimer > 1 then -- check once per second
+			if math.random() < preset.lightningChance then
+				self:simulateLightning()
+			end
+			self.lightningTimer = 0
+		end
+	end
+end
+
+function EnvironmentController:setWeather(weatherName)
+	if WEATHER_PRESETS[weatherName] then
+		self:applyWeather(weatherName, false)
+		self.weatherTimer = 0
+	else
+		warn("[Environment] Invalid weather name:", weatherName)
+	end
+end
+
+function EnvironmentController:setTimeOfDay(hours)
+	if hours >= 0 and hours < 24 then
+		self.timeOfDay = hours
+		print("[Environment] Time set to", hours, ":00")
+	end
+end
+
+function EnvironmentController:getStats()
+	return {
+		currentWeather = self.currentWeather,
+		timeOfDay = string.format("%.2f", self.timeOfDay),
+		weatherChanges = self.stats.weatherChanges,
+		lightningStrikes = self.stats.lightningStrikes,
+		uptime = math.floor(self.stats.uptime),
+		activeEmitters = #self.activeEmitters,
+		isTransitioning = self.isTransitioning
+	}
+end
+
+function EnvironmentController:printStats()
+	local stats = self:getStats()
+	print("=== Environment System Stats ===")
+	for k, v in pairs(stats) do
+		print(string.format("  %s: %s", k, tostring(v)))
+	end
+	print("================================")
+end
+
+-- Initialize system
+local controller = EnvironmentController.new()
+
+-- set initial conditions
+controller:setTimeOfDay(6) -- sunrise
+controller:applyWeather("Clear", true)
+
+print("[Environment] Advanced Environmental System v2.0 initialized")
+print("[Environment] Weather cycle interval:", CONFIG.WEATHER_CHANGE_INTERVAL, "seconds")
+print("[Environment] Available weather types:")
+for name, _ in pairs(WEATHER_PRESETS) do
+	print("  -", name)
+end
+
+-- main update loop
+RunService.Heartbeat:Connect(function(dt)
+	controller:update(dt)
+end)
+
+-- stats reporting every 30 seconds
+task.spawn(function()
+	while true do
+		task.wait(30)
+		controller:printStats()
+	end
+end)
+
+-- cleanup on server shutdown
+game:BindToClose(function()
+	print("[Environment] System shutting down...")
+	controller:printStats()
+end)
+
+return controller
